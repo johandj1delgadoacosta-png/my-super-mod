@@ -1,5 +1,5 @@
 // ============================================================================
-// MY SUPER MOD - Complete Sandboxels Expansion (Fixed Direct Loader)
+// MY SUPER MOD - Complete Sandboxels Expansion (v3 - Direct Toolbar & GodRay Fix)
 // ============================================================================
 
 window.carDir = 1; // 1 = right, -1 = left
@@ -15,7 +15,6 @@ document.addEventListener("keydown", function(e) {
     }
 });
 
-// Helper: Safe neighbor check
 function getNeighbors(x, y) {
     const list = [];
     for (let dx = -1; dx <= 1; dx++) {
@@ -31,7 +30,6 @@ function getNeighbors(x, y) {
     return list;
 }
 
-// Helper: Trigger Cloner/Void White-Light Apocalypse
 function triggerWhiteLightApocalypse(cx, cy) {
     for (let dx = -12; dx <= 12; dx++) {
         for (let dy = -12; dy <= 12; dy++) {
@@ -52,7 +50,7 @@ function triggerWhiteLightApocalypse(cx, cy) {
                 const p = pixelMap[x][y];
                 if (p.element === "water" || p.element === "salt_water" || p.element === "dirty_water" || p.element === "sugar_water") {
                     changePixel(p, "steam");
-                } else if (elements[p.element] && (elements[p.element].burn || elements[p.element].category === "life" || p.element === "wood" || p.element === "plant" || p.element === "grass" || p.element === "head_mushroom" || p.element === "mushroom_spore")) {
+                } else if (elements[p.element] && (elements[p.element].burn || elements[p.element].category === "life" || p.element === "wood" || p.element === "plant" || p.element === "grass" || p.element === "HeadMushroom" || p.element === "MushroomSpore")) {
                     p.burning = true;
                     p.burnStart = pixelTicks;
                 }
@@ -65,8 +63,8 @@ function triggerWhiteLightApocalypse(cx, cy) {
 // 1. MEDICAL & CURE FIXES: HealingSerum, Antidote, Vaccine
 // ------------------------------------------------------------------------
 const contagiousList = [
-    "virus", "plague", "infection", "mushroom_spore", "head_mushroom",
-    "magicfied_virus", "mushroom_pod", "spore_cloud"
+    "virus", "plague", "infection", "MushroomSpore", "HeadMushroom",
+    "MagicfiedVirus", "MushroomPod", "spore_cloud"
 ];
 
 elements.HealingSerum = {
@@ -80,10 +78,10 @@ elements.HealingSerum = {
         const neighbors = getNeighbors(pixel.x, pixel.y);
         let used = false;
         for (let n of neighbors) {
-            if (n.infected || n.element === "head_mushroom") {
+            if (n.infected || n.element === "HeadMushroom") {
                 n.infected = false;
                 n.mushroomHost = false;
-                if (n.element === "head_mushroom") {
+                if (n.element === "HeadMushroom") {
                     changePixel(n, "head");
                 } else if (n.element === "body" || n.element === "head") {
                     n.color = pixelColorPick(n, n.element === "head" ? "#f5cba7" : "#3498db");
@@ -106,9 +104,7 @@ elements.HealingSerum = {
                 used = true;
             }
         }
-        if (used) {
-            deletePixel(pixel.x, pixel.y);
-        }
+        if (used) deletePixel(pixel.x, pixel.y);
     }
 };
 
@@ -135,9 +131,7 @@ elements.Antidote = {
                 used = true;
             }
         }
-        if (used) {
-            deletePixel(pixel.x, pixel.y);
-        }
+        if (used) deletePixel(pixel.x, pixel.y);
     }
 };
 
@@ -165,16 +159,14 @@ elements.Vaccine = {
                 used = true;
             }
         }
-        if (used) {
-            deletePixel(pixel.x, pixel.y);
-        }
+        if (used) deletePixel(pixel.x, pixel.y);
     }
 };
 
 // ------------------------------------------------------------------------
 // 2. PARASITIC MUSHROOM SPORES & HEAD MUSHROOMS
 // ------------------------------------------------------------------------
-elements.mushroom_pod = {
+elements.MushroomPod = {
     color: ["#7d3c98", "#5b2c6f", "#a569bd"],
     behavior: behaviors.STURDY,
     category: "life",
@@ -187,13 +179,13 @@ elements.mushroom_pod = {
             const dx = Math.floor(Math.random() * 3) - 1;
             const dy = Math.floor(Math.random() * 3) - 1;
             if (isEmpty(pixel.x + dx, pixel.y + dy)) {
-                createPixel("mushroom_spore", pixel.x + dx, pixel.y + dy);
+                createPixel("MushroomSpore", pixel.x + dx, pixel.y + dy);
             }
         }
     }
 };
 
-elements.mushroom_spore = {
+elements.MushroomSpore = {
     color: ["#bb8fce", "#d2b4de", "#8e44ad"],
     behavior: behaviors.GAS,
     category: "life",
@@ -213,13 +205,13 @@ elements.mushroom_spore = {
                 n.mushroomHost = true;
                 n.color = "#8e7cc3";
                 if (n.element === "head" && isEmpty(n.x, n.y - 1)) {
-                    createPixel("head_mushroom", n.x, n.y - 1);
+                    createPixel("HeadMushroom", n.x, n.y - 1);
                 }
                 deletePixel(pixel.x, pixel.y);
                 return;
             }
-            if (n.element === "mech_shell") {
-                changePixel(n, "fungal_mech");
+            if (n.element === "MechShell") {
+                changePixel(n, "FungalMech");
                 deletePixel(pixel.x, pixel.y);
                 return;
             }
@@ -228,7 +220,7 @@ elements.mushroom_spore = {
     }
 };
 
-elements.head_mushroom = {
+elements.HeadMushroom = {
     color: ["#9b59b6", "#e056fd", "#6c3483"],
     behavior: behaviors.WALL,
     category: "life",
@@ -249,7 +241,7 @@ elements.head_mushroom = {
             return;
         }
         if (Math.random() < 0.03 && isEmpty(pixel.x, pixel.y - 1)) {
-            createPixel("mushroom_spore", pixel.x, pixel.y - 1);
+            createPixel("MushroomSpore", pixel.x, pixel.y - 1);
         }
     }
 };
@@ -257,36 +249,36 @@ elements.head_mushroom = {
 // ------------------------------------------------------------------------
 // 3. MECH SHELL, FUNGAL MECH & MAGIC UPGRADE
 // ------------------------------------------------------------------------
-elements.mech_shell = {
+elements.MechShell = {
     color: ["#566573", "#808b96", "#2c3e50"],
     behavior: behaviors.POWDER,
     category: "machines",
     state: "solid",
     density: 7800,
     conduct: 1,
-    desc: "Heavy armored Mech Shell. Can be piloted by humans, hijacked by spores, or upgraded with Magic.",
+    desc: "Heavy armored Mech Shell. Can be piloted by humans, hijacked by spores, or upgraded with MagicUpgrade.",
     tick: function(pixel) {
         pixel.idleTicks = (pixel.idleTicks || 0) + 1;
         const neighbors = getNeighbors(pixel.x, pixel.y);
         for (let n of neighbors) {
             if (n.element === "body" || n.element === "head") {
-
-pixel.idleTicks = 0;
-if (n.mushroomHost || n.infected) {
-changePixel(pixel, "fungal_mech");
+                pixel.idleTicks = 0;
+                if (n.mushroomHost || n.infected) {
+                    changePixel(pixel, "FungalMech");
+Usa el código con precaución.
 return;
 } else {
-changePixel(pixel, "piloted_mech");
+changePixel(pixel, "PilotedMech");
 return;
 }
 }
 }
 if (pixel.idleTicks > 900) {
-changePixel(pixel, "rusty_mech");
+changePixel(pixel, "RustyMech");
 }
 }
 };
-elements.piloted_mech = {
+elements.PilotedMech = {
 color: ["#2980b9", "#3498db", "#1f618d"],
 behavior: behaviors.POWDER,
 category: "machines",
@@ -295,15 +287,13 @@ density: 8000,
 desc: "Piloted Boss Mech that patrols and blasts nearby threats.",
 tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
-if (Math.random() < 0.2) {
-tryMove(pixel, pixel.x + dir, pixel.y);
-}
+if (Math.random() < 0.2) tryMove(pixel, pixel.x + dir, pixel.y);
 if (Math.random() < 0.05 && isEmpty(pixel.x + dir, pixel.y - 1)) {
 createPixel("fire", pixel.x + dir, pixel.y - 1);
 }
 }
 };
-elements.fungal_mech = {
+elements.FungalMech = {
 color: ["#6c3483", "#8e44ad", "#4a235a"],
 behavior: behaviors.POWDER,
 category: "machines",
@@ -314,17 +304,17 @@ tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
 if (Math.random() < 0.25) tryMove(pixel, pixel.x + dir, pixel.y);
 if (Math.random() < 0.06 && isEmpty(pixel.x, pixel.y - 1)) {
-createPixel("mushroom_spore", pixel.x, pixel.y - 1);
+createPixel("MushroomSpore", pixel.x, pixel.y - 1);
 }
 }
 };
-elements.magic_mech = {
+elements.MagicMech = {
 color: ["#f1c40f", "#9b59b6", "#e8daef"],
 behavior: behaviors.POWDER,
 category: "machines",
 state: "solid",
 density: 8200,
-desc: "Arcane Boss Mech upgraded by Magic!",
+desc: "Arcane Boss Mech upgraded by MagicUpgrade!",
 tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
 if (Math.random() < 0.3) tryMove(pixel, pixel.x + dir, pixel.y);
@@ -333,23 +323,23 @@ createPixel("lightning", pixel.x + dir, pixel.y - 1);
 }
 }
 };
-elements.magic_upgrade = {
+elements.MagicUpgrade = {
 color: ["#ff00ff", "#cc33ff", "#ffff66"],
 behavior: behaviors.ENERGY,
 category: "energy",
 state: "gas",
 density: 0.1,
-desc: "Arcane magic energy. Upgrades Mechs, mutates Mushroom hosts, and turns Virus into Magicfied Virus.",
+desc: "Arcane magic energy. Upgrades Mechs, mutates Mushroom hosts, and turns Virus into MagicfiedVirus.",
 tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "mech_shell" || n.element === "piloted_mech") {
-changePixel(n, "magic_mech");
+if (n.element === "MechShell" || n.element === "PilotedMech") {
+changePixel(n, "MagicMech");
 } else if (n.element === "virus") {
-changePixel(n, "magicfied_virus");
-} else if (n.element === "head_mushroom") {
+changePixel(n, "MagicfiedVirus");
+} else if (n.element === "HeadMushroom") {
 n.color = "#ff00ff";
-if (isEmpty(n.x, n.y - 1)) createPixel("mushroom_spore", n.x, n.y - 1);
+if (isEmpty(n.x, n.y - 1)) createPixel("MushroomSpore", n.x, n.y - 1);
 }
 }
 if (Math.random() < 0.25) deletePixel(pixel.x, pixel.y);
@@ -358,7 +348,7 @@ if (Math.random() < 0.25) deletePixel(pixel.x, pixel.y);
 // ------------------------------------------------------------------------
 // 4. COSMIC SUPERCHARGE RAY & COSMIC ASCENDANT HUMANS
 // ------------------------------------------------------------------------
-elements.cosmic_ray = {
+elements.CosmicRay = {
 color: ["#1a0033", "#6600cc", "#ff66ff", "#ffffff"],
 behavior: behaviors.ENERGY,
 category: "energy",
@@ -368,10 +358,10 @@ desc: "Supercharges anything into a Cosmic element with mystery powers. Turns hu
 tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "cosmic_ray" || n.element === "golden_cosmic_virus") continue;
+if (n.element === "CosmicRay" || n.element === "GoldenCosmicVirus") continue;
 if (n.element === "head" || n.element === "body") {
-changePixel(n, "cosmic_human");
-} else if (!n.cosmicCharged && n.element !== "cosmic_human") {
+changePixel(n, "CosmicHuman");
+} else if (!n.cosmicCharged && n.element !== "CosmicHuman") {
 n.cosmicCharged = true;
 n.cosmicPower = Math.floor(Math.random() * 4);
 n.color = "#1b0036";
@@ -380,7 +370,7 @@ n.color = "#1b0036";
 if (Math.random() < 0.3) deletePixel(pixel.x, pixel.y);
 }
 };
-elements.cosmic_human = {
+elements.CosmicHuman = {
 color: ["#0d001a", "#4b0082", "#ff00ff", "#00ffff"],
 behavior: behaviors.POWDER,
 category: "life",
@@ -388,7 +378,7 @@ state: "solid",
 density: 1200,
 tempHigh: 99999,
 tempLow: -273,
-desc: "Near-unstoppable Cosmic Ascendant Human that controls every element. Only the Golden Cosmic-Con Virus can slowly dissolve them.",
+desc: "Near-unstoppable Cosmic Ascendant Human that controls every element. Only GoldenCosmicVirus can slowly dissolve them.",
 tick: function(pixel) {
 const stars = ["#0d001a", "#240046", "#e0aaff", "#ffffff"];
 pixel.color = stars[Math.floor(Math.random() * stars.length)];
@@ -413,34 +403,34 @@ createPixel(chosen, pixel.x + dx, pixel.y + dy);
 // ------------------------------------------------------------------------
 // 5. MIDAS TOUCH, MAGICFIED VIRUS & GOLDEN COSMIC-CON VIRUS
 // ------------------------------------------------------------------------
-elements.midas_touch = {
+elements.MidasTouch = {
 color: ["#ffd700", "#ffea00", "#daa520"],
 behavior: behaviors.ENERGY,
 category: "energy",
 state: "gas",
 density: 0.1,
-desc: "Turns normal materials into solid gold. When mixed with Magicfied Virus, creates the Golden Cosmic-Con Virus!",
+desc: "Turns normal materials into solid gold. When mixed with MagicfiedVirus, creates GoldenCosmicVirus!",
 tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "magicfied_virus") {
-changePixel(n, "golden_cosmic_virus");
+if (n.element === "MagicfiedVirus") {
+changePixel(n, "GoldenCosmicVirus");
 deletePixel(pixel.x, pixel.y);
 return;
-} else if (n.element !== "midas_touch" && n.element !== "golden_cosmic_virus" && n.element !== "cosmic_human" && n.element !== "gold") {
+} else if (n.element !== "MidasTouch" && n.element !== "GoldenCosmicVirus" && n.element !== "CosmicHuman" && n.element !== "gold") {
 changePixel(n, "gold");
 }
 }
 if (Math.random() < 0.25) deletePixel(pixel.x, pixel.y);
 }
 };
-elements.magicfied_virus = {
+elements.MagicfiedVirus = {
 color: ["#ff33cc", "#cc00ff", "#ff99ff"],
 behavior: behaviors.POWDER,
 category: "life",
 state: "solid",
 density: 900,
-desc: "A virus mutated by Magic. Mix with Midas Touch to forge the Golden Cosmic-Con Virus.",
+desc: "A virus mutated by MagicUpgrade. Mix with MidasTouch to forge GoldenCosmicVirus.",
 tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
@@ -448,43 +438,43 @@ if (n.immune) {
 changePixel(pixel, "ash");
 return;
 }
-if (n.element === "midas_touch") {
-changePixel(pixel, "golden_cosmic_virus");
+if (n.element === "MidasTouch") {
+changePixel(pixel, "GoldenCosmicVirus");
 return;
 }
 if (n.element === "virus" && Math.random() < 0.1) {
-changePixel(n, "magicfied_virus");
+changePixel(n, "MagicfiedVirus");
 }
 }
 }
 };
-elements.golden_cosmic_virus = {
+elements.GoldenCosmicVirus = {
 color: ["#ffd700", "#fff066", "#d4af37", "#ffaa00"],
 behavior: behaviors.LIQUID,
 category: "special",
 state: "liquid",
 density: 1150,
-desc: "Created by mixing Midas Touch + Magicfied Virus. Slowly turns everything it touches into rising golden gas—the ONLY thing that can stop a Cosmic Ascendant Human.",
+desc: "Created by mixing MidasTouch + MagicfiedVirus. Slowly turns everything it touches into rising GoldenGas—the ONLY thing that can stop a CosmicHuman.",
 tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "golden_cosmic_virus" || n.element === "golden_gas") continue;
+if (n.element === "GoldenCosmicVirus" || n.element === "GoldenGas") continue;
 n.dissolveProgress = (n.dissolveProgress || 0) + 1;
 n.color = "#ffd700";
-const threshold = (n.element === "cosmic_human") ? 180 : 45;
+const threshold = (n.element === "CosmicHuman") ? 180 : 45;
 if (n.dissolveProgress >= threshold) {
-changePixel(n, "golden_gas");
+changePixel(n, "GoldenGas");
 }
 }
 }
 };
-elements.golden_gas = {
+elements.GoldenGas = {
 color: ["#ffe066", "#fff5cc", "#ffd700"],
 behavior: behaviors.GAS,
 category: "gases",
 state: "gas",
 density: 0.4,
-desc: "Rising golden vapor left behind by the Golden Cosmic-Con Virus.",
+desc: "Rising golden vapor left behind by GoldenCosmicVirus.",
 tick: function(pixel) {
 if (Math.random() < 0.025) {
 deletePixel(pixel.x, pixel.y);
@@ -494,7 +484,7 @@ deletePixel(pixel.x, pixel.y);
 // ------------------------------------------------------------------------
 // 6. WORMHOLE (Invisible Link + Violent Overlap Singularity Shredder)
 // ------------------------------------------------------------------------
-elements.wormhole = {
+elements.Wormhole = {
 color: ["#6a0dad", "#9b30ff", "#3b0066"],
 behavior: behaviors.WALL,
 category: "special",
@@ -520,7 +510,7 @@ const dist = Math.hypot(A.x - B.x, A.y - B.y);
 const isOverlapping = dist <= 3;
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "wormhole") continue;
+if (n.element === "Wormhole") continue;
 if (isOverlapping) {
 n.singularityStress = (n.singularityStress || 0) + 1;
 const jx = pixel.x + (Math.floor(Math.random() * 5) - 2);
@@ -545,7 +535,7 @@ n.tpCooldown = pixelTicks;
 // ------------------------------------------------------------------------
 // 7. TIME MACHINE (Disappears into Light, Reappears Later)
 // ------------------------------------------------------------------------
-elements.time_machine = {
+elements.TimeMachine = {
 color: ["#00ffff", "#008080", "#e0ffff"],
 behavior: behaviors.WALL,
 category: "machines",
@@ -556,7 +546,7 @@ tick: function(pixel) {
 if (!pixel.storedQueue) pixel.storedQueue = [];
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "time_machine" || n.element === "flash") continue;
+if (n.element === "TimeMachine" || n.element === "flash") continue;
 pixel.storedQueue.push({
 element: n.element,
 color: n.color,
@@ -584,7 +574,7 @@ pixel.storedQueue.splice(i, 1);
 // ------------------------------------------------------------------------
 // 8. LIQUID-POWERED VOLCANO (Multiplies Any Liquid Poured Inside)
 // ------------------------------------------------------------------------
-elements.liquid_volcano = {
+elements.LiquidVolcano = {
 color: ["#4a2c2a", "#6e2c00", "#3e2723"],
 behavior: behaviors.WALL,
 category: "land",
@@ -616,7 +606,7 @@ if (pixel.charge <= 0) pixel.storedLiquid = null;
 // ------------------------------------------------------------------------
 // 9. ARROW-KEY CAR (Moves Left/Right & Flips Direction)
 // ------------------------------------------------------------------------
-elements.car = {
+elements.Car = {
 color: ["#e74c3c", "#c0392b", "#f1c40f"],
 behavior: behaviors.POWDER,
 category: "machines",
@@ -635,14 +625,14 @@ pixel.idleTicks = 0;
 }
 }
 if (pixel.idleTicks > 900) {
-changePixel(pixel, "rusty_mech");
+changePixel(pixel, "RustyMech");
 }
 }
 };
 // ------------------------------------------------------------------------
 // 10. RUST & PLANT OVERGROWTH FOR UNTOUCHED METAL / DEAD MATTER
 // ------------------------------------------------------------------------
-elements.rusty_mech = {
+elements.RustyMech = {
 color: ["#a04000", "#784212", "#2e7d32"],
 behavior: behaviors.POWDER,
 category: "land",
@@ -678,7 +668,7 @@ createPixel("grass", pixel.x, pixel.y - 1);
 // ------------------------------------------------------------------------
 // 11. CRACKING RAY (Spawns Creatures OR Blows Up Cloner/Void in White Light!)
 // ------------------------------------------------------------------------
-elements.cracking_ray = {
+elements.CrackingRay = {
 color: ["#ff9900", "#ffcc00", "#ffffff"],
 behavior: behaviors.ENERGY,
 category: "energy",
@@ -689,7 +679,7 @@ tick: function(pixel) {
 const neighbors = getNeighbors(pixel.x, pixel.y);
 const creatures = ["ant", "worm", "spider", "bee", "rat", "frog"];
 for (let n of neighbors) {
-if (n.element === "cracking_ray") continue;
+if (n.element === "CrackingRay") continue;
 if (n.element === "cloner" || n.element === "void" || n.element === "ecloner") {
 n.crackLevel = (n.crackLevel || 0) + 1;
 n.color = "#ffffff";
@@ -709,15 +699,17 @@ if (Math.random() < 0.3) deletePixel(pixel.x, pixel.y);
 }
 };
 // ------------------------------------------------------------------------
-// 12. GOD RAY + TORNADO BOOST
+// 12. GODRAY + TORNADO / HYPER-HURRICANE BOOST
 // ------------------------------------------------------------------------
-if (elements.god_ray) {
-const origGodTick = elements.god_ray.tick;
-elements.god_ray.tick = function(pixel) {
+const godRayKeys = ["GodRay", "god_ray"];
+godRayKeys.forEach(key => {
+if (elements[key]) {
+const origGodTick = elements[key].tick;
+elements[key].tick = function(pixel) {
 if (origGodTick) origGodTick(pixel);
 const neighbors = getNeighbors(pixel.x, pixel.y);
 for (let n of neighbors) {
-if (n.element === "tornado" || n.element === "hyper_hurricane") {
+if (n.element === "tornado" || n.element === "HyperHurricane") {
 n.color = "#fff799";
 n.supercharged = true;
 n.life = (n.life || 200) + 300;
@@ -732,10 +724,11 @@ pixelMap[n.x + 1][n.y].supercharged = true;
 }
 };
 }
+});
 // ------------------------------------------------------------------------
 // 13. GIFT ELEMENT: HYPER-HURRICANE (Massive Weather System)
 // ------------------------------------------------------------------------
-elements.hyper_hurricane = {
+elements.HyperHurricane = {
 color: ["#5dade2", "#85c1e9", "#d6eaf8", "#2e4053"],
 behavior: behaviors.GAS,
 category: "special",
@@ -753,7 +746,7 @@ if (Math.random() < 0.25) {
 tryMove(pixel, pixel.x + drift, pixel.y);
 }
 if (Math.random() < 0.08 && isEmpty(pixel.x, pixel.y + 2)) {
-createPixel(pixel.goldenStorm ? "golden_cosmic_virus" : "rain", pixel.x, pixel.y + 2);
+createPixel(pixel.goldenStorm ? "GoldenCosmicVirus" : "rain", pixel.x, pixel.y + 2);
 }
 if (Math.random() < 0.02 && isEmpty(pixel.x, pixel.y + 3)) {
 createPixel("lightning", pixel.x, pixel.y + 3);
@@ -763,7 +756,7 @@ const rx = pixel.x + (Math.floor(Math.random() * (radius * 2 + 1)) - radius);
 const ry = pixel.y + (Math.floor(Math.random() * (radius * 2 + 1)) - radius);
 if (!isEmpty(rx, ry, true) && pixelMap[rx] && pixelMap[rx][ry]) {
 const target = pixelMap[rx][ry];
-if (target.element === "golden_cosmic_virus") {
+if (target.element === "GoldenCosmicVirus") {
 pixel.goldenStorm = true;
 pixel.color = "#ffd700";
 }
