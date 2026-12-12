@@ -1,38 +1,51 @@
 // ============================================================================
-// MY SUPER MOD - Complete Sandboxels Expansion (v3 - Direct Toolbar & GodRay Fix)
+// MY SUPER MOD v4 - Complete Sandboxels Expansion Pack
+// Dedicated "MySuperMod" Tab + Full Cross-Element Physics & Alchemy
 // ============================================================================
 
-window.carDir = 1; // 1 = right, -1 = left
-window.wormholeA = null;
-window.wormholeB = null;
-window.wormholeNext = "A";
+window.msmCarDir = 1;
+window.msmWormholeA = null;
+window.msmWormholeB = null;
+window.msmWormholeTurn = "A";
 
 document.addEventListener("keydown", function(e) {
-    if (e.key === "ArrowLeft") {
-        window.carDir = -1;
-    } else if (e.key === "ArrowRight") {
-        window.carDir = 1;
-    }
+    if (e.key === "ArrowLeft") window.msmCarDir = -1;
+    if (e.key === "ArrowRight") window.msmCarDir = 1;
 });
 
-function getNeighbors(x, y) {
-    const list = [];
+function msmNeighbors(x, y) {
+    const out = [];
     for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
             if (dx === 0 && dy === 0) continue;
             const nx = x + dx;
             const ny = y + dy;
             if (!isEmpty(nx, ny, true) && pixelMap[nx] && pixelMap[nx][ny]) {
-                list.push(pixelMap[nx][ny]);
+                out.push(pixelMap[nx][ny]);
             }
         }
     }
-    return list;
+    return out;
 }
 
-function triggerWhiteLightApocalypse(cx, cy) {
-    for (let dx = -12; dx <= 12; dx++) {
-        for (let dy = -12; dy <= 12; dy++) {
+function msmRadiusPixels(cx, cy, r) {
+    const out = [];
+    for (let dx = -r; dx <= r; dx++) {
+        for (let dy = -r; dy <= r; dy++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (!isEmpty(nx, ny, true) && pixelMap[nx] && pixelMap[nx][ny]) {
+                out.push(pixelMap[nx][ny]);
+            }
+        }
+    }
+    return out;
+}
+
+function msmWhiteLightApocalypse(cx, cy) {
+    for (let dx = -14; dx <= 14; dx++) {
+        for (let dy = -14; dy <= 14; dy++) {
             const nx = cx + dx;
             const ny = cy + dy;
             if (nx >= 1 && nx < width - 1 && ny >= 1 && ny < height - 1) {
@@ -44,13 +57,14 @@ function triggerWhiteLightApocalypse(cx, cy) {
             }
         }
     }
+    const waterSet = new Set(["water", "salt_water", "dirty_water", "sugar_water", "pool_water", "seltzer"]);
     for (let x = 1; x < width - 1; x++) {
         for (let y = 1; y < height - 1; y++) {
             if (!isEmpty(x, y) && pixelMap[x][y]) {
                 const p = pixelMap[x][y];
-                if (p.element === "water" || p.element === "salt_water" || p.element === "dirty_water" || p.element === "sugar_water") {
+                if (waterSet.has(p.element)) {
                     changePixel(p, "steam");
-                } else if (elements[p.element] && (elements[p.element].burn || elements[p.element].category === "life" || p.element === "wood" || p.element === "plant" || p.element === "grass" || p.element === "HeadMushroom" || p.element === "MushroomSpore")) {
+                } else if (elements[p.element] && (elements[p.element].burn || elements[p.element].category === "life" || p.element === "wood" || p.element === "plant" || p.element === "grass" || p.element === "HeadMushroom" || p.element === "MushroomSpore" || p.element === "MushroomPod")) {
                     p.burning = true;
                     p.burnStart = pixelTicks;
                 }
@@ -59,123 +73,124 @@ function triggerWhiteLightApocalypse(cx, cy) {
     }
 }
 
-// ------------------------------------------------------------------------
-// 1. MEDICAL & CURE FIXES: HealingSerum, Antidote, Vaccine
-// ------------------------------------------------------------------------
-const contagiousList = [
+const msmContagions = new Set([
     "virus", "plague", "infection", "MushroomSpore", "HeadMushroom",
-    "MagicfiedVirus", "MushroomPod", "spore_cloud"
-];
+    "MagicfiedVirus", "MushroomPod", "spore_cloud", "FungalBrute"
+]);
 
+// ============================================================================
+// 1. FIXED MEDICAL LIQUIDS: HealingSerum, Antidote, Vaccine
+// ============================================================================
 elements.HealingSerum = {
-    color: ["#4dffb8", "#00e68a", "#80ffd4"],
+    color: ["#4dffb8", "#00e68a", "#80ffd4", "#1abc9c"],
     behavior: behaviors.LIQUID,
-    category: "liquids",
+    category: "MySuperMod",
     state: "liquid",
     density: 1020,
-    desc: "Heals humans and creatures from burns, wounds, and standard infections without stretching them.",
+    desc: "Cures humans and creatures from burns, injuries, and standard infections cleanly without stretching them.",
     tick: function(pixel) {
-        const neighbors = getNeighbors(pixel.x, pixel.y);
-        let used = false;
-        for (let n of neighbors) {
-            if (n.infected || n.element === "HeadMushroom") {
+        let consumed = false;
+        const list = msmNeighbors(pixel.x, pixel.y);
+        for (let n of list) {
+            if (n.infected || n.mushroomHost || n.element === "HeadMushroom") {
                 n.infected = false;
                 n.mushroomHost = false;
                 if (n.element === "HeadMushroom") {
-                    changePixel(n, "head");
-                } else if (n.element === "body" || n.element === "head") {
-                    n.color = pixelColorPick(n, n.element === "head" ? "#f5cba7" : "#3498db");
+                    deletePixel(n.x, n.y);
+                } else if (n.element === "head") {
+                    n.color = pixelColorPick(n, "#f5cba7");
+                } else if (n.element === "body") {
+                    n.color = pixelColorPick(n, "#3498db");
                 }
-                used = true;
+                consumed = true;
             }
             if (n.burning) {
                 n.burning = false;
-                used = true;
+                consumed = true;
             }
             if (n.element === "body" || n.element === "head" || (elements[n.element] && elements[n.element].category === "life")) {
                 if (n.temp > 40) n.temp = 37;
                 if (n.hp !== undefined && n.hp < 100) {
                     n.hp = 100;
-                    used = true;
+                    consumed = true;
                 }
             }
-            if (contagiousList.includes(n.element)) {
+            if (msmContagions.has(n.element)) {
                 deletePixel(n.x, n.y);
-                used = true;
+                consumed = true;
             }
         }
-        if (used) deletePixel(pixel.x, pixel.y);
+        if (consumed) deletePixel(pixel.x, pixel.y);
     }
 };
 
 elements.Antidote = {
-    color: ["#33ccff", "#0099ff", "#99e6ff"],
+    color: ["#33ccff", "#0099ff", "#99e6ff", "#00bfff"],
     behavior: behaviors.LIQUID,
-    category: "liquids",
+    category: "MySuperMod",
     state: "liquid",
     density: 1010,
-    desc: "Completely neutralizes viruses, plagues, and mushroom spores on contact.",
+    desc: "Completely stops and vaporizes viruses, plagues, and mushroom spores on contact.",
     tick: function(pixel) {
-        const neighbors = getNeighbors(pixel.x, pixel.y);
-        let used = false;
-        for (let n of neighbors) {
-            if (contagiousList.includes(n.element)) {
+        let consumed = false;
+        const list = msmNeighbors(pixel.x, pixel.y);
+        for (let n of list) {
+            if (msmContagions.has(n.element)) {
                 changePixel(n, "steam");
-                used = true;
+                consumed = true;
             } else if (n.infected || n.mushroomHost) {
                 n.infected = false;
                 n.mushroomHost = false;
-                if (n.element === "body" || n.element === "head") {
-                    n.color = pixelColorPick(n, n.element === "head" ? "#f5cba7" : "#2ecc71");
-                }
-                used = true;
+                if (n.element === "head") n.color = pixelColorPick(n, "#f5cba7");
+                if (n.element === "body") n.color = pixelColorPick(n, "#2ecc71");
+                consumed = true;
             }
         }
-        if (used) deletePixel(pixel.x, pixel.y);
+        if (consumed) deletePixel(pixel.x, pixel.y);
     }
 };
 
 elements.Vaccine = {
-    color: ["#e6f7ff", "#b3e0ff", "#ffffff"],
+    color: ["#e6f7ff", "#b3e0ff", "#ffffff", "#d6eaf8"],
     behavior: behaviors.LIQUID,
-    category: "liquids",
+    category: "MySuperMod",
     state: "liquid",
     density: 1005,
-    desc: "Immunizes humans and life forms permanently. Any virus touching an immunized host turns into ash.",
+    desc: "Grants permanent immunity to humans and creatures. Any virus or spore touching them instantly becomes ash.",
     tick: function(pixel) {
-        const neighbors = getNeighbors(pixel.x, pixel.y);
-        let used = false;
-        for (let n of neighbors) {
+        let consumed = false;
+        const list = msmNeighbors(pixel.x, pixel.y);
+        for (let n of list) {
             if (n.element === "body" || n.element === "head" || (elements[n.element] && elements[n.element].category === "life")) {
                 if (!n.immune) {
                     n.immune = true;
                     n.infected = false;
                     n.mushroomHost = false;
                     n.color = pixelColorPick(n, n.element === "head" ? "#fae5d3" : "#5dade2");
-                    used = true;
+                    consumed = true;
                 }
-            } else if (contagiousList.includes(n.element)) {
+            } else if (msmContagions.has(n.element)) {
                 changePixel(n, "ash");
-                used = true;
+                consumed = true;
             }
         }
-        if (used) deletePixel(pixel.x, pixel.y);
+        if (consumed) deletePixel(pixel.x, pixel.y);
     }
 };
 
-// ------------------------------------------------------------------------
-// 2. PARASITIC MUSHROOM SPORES & HEAD MUSHROOMS
-// ------------------------------------------------------------------------
+// ============================================================================
+// 2. PARASITIC MUSHROOM SPORES, HEAD MUSHROOMS & FUNGAL BRUTES
+// ============================================================================
 elements.MushroomPod = {
-    color: ["#7d3c98", "#5b2c6f", "#a569bd"],
+    color: ["#7d3c98", "#5b2c6f", "#a569bd", "#6c3483"],
     behavior: behaviors.STURDY,
-    category: "life",
+    category: "MySuperMod",
     state: "solid",
     density: 1400,
     burn: 40,
-    desc: "Pulses and releases parasitic mushroom spores that hijack humans and creatures.",
+    desc: "Pulsing fungal hive pod that releases mind-controlling MushroomSpores.",
     tick: function(pixel) {
-        if (Math.random() < 0.08) {
+        if (Math.random() < 0.09) {
             const dx = Math.floor(Math.random() * 3) - 1;
             const dy = Math.floor(Math.random() * 3) - 1;
             if (isEmpty(pixel.x + dx, pixel.y + dy)) {
@@ -186,21 +201,21 @@ elements.MushroomPod = {
 };
 
 elements.MushroomSpore = {
-    color: ["#bb8fce", "#d2b4de", "#8e44ad"],
+    color: ["#bb8fce", "#d2b4de", "#8e44ad", "#e8daef"],
     behavior: behaviors.GAS,
-    category: "life",
+    category: "MySuperMod",
     state: "gas",
-    density: 0.8,
+    density: 0.7,
     burn: 60,
-    desc: "Airborne fungal spores that infect humans and grow mushrooms out of their heads.",
+    desc: "Infects humans and creatures, sprouting mushrooms out of their heads and forming a hive swarm.",
     tick: function(pixel) {
-        const neighbors = getNeighbors(pixel.x, pixel.y);
-        for (let n of neighbors) {
+        const list = msmNeighbors(pixel.x, pixel.y);
+        for (let n of list) {
             if (n.immune) {
                 changePixel(pixel, "ash");
                 return;
             }
-            if ((n.element === "head" || n.element === "body" || (elements[n.element] && elements[n.element].category === "life" && !contagiousList.includes(n.element))) && !n.cosmicAscendant) {
+            if ((n.element === "head" || n.element === "body" || (elements[n.element] && elements[n.element].category === "life" && !msmContagions.has(n.element))) && n.element !== "CosmicHuman") {
                 n.infected = true;
                 n.mushroomHost = true;
                 n.color = "#8e7cc3";
@@ -210,24 +225,24 @@ elements.MushroomSpore = {
                 deletePixel(pixel.x, pixel.y);
                 return;
             }
-            if (n.element === "MechShell") {
+            if (n.element === "MechShell" || n.element === "PilotedMech") {
                 changePixel(n, "FungalMech");
                 deletePixel(pixel.x, pixel.y);
                 return;
             }
         }
-        if (Math.random() < 0.005) deletePixel(pixel.x, pixel.y);
+        if (Math.random() < 0.004) deletePixel(pixel.x, pixel.y);
     }
 };
 
 elements.HeadMushroom = {
-    color: ["#9b59b6", "#e056fd", "#6c3483"],
+    color: ["#9b59b6", "#e056fd", "#6c3483", "#be2edd"],
     behavior: behaviors.WALL,
-    category: "life",
+    category: "MySuperMod",
     state: "solid",
     density: 1100,
     burn: 50,
-    desc: "Parasitic mushroom growing from an infected host's head, releasing new spores.",
+    desc: "Glowing mushroom growing out of an infected creature's head, spreading spores and steering the host.",
     tick: function(pixel) {
         if (isEmpty(pixel.x, pixel.y + 1)) {
             if (!tryMove(pixel, pixel.x, pixel.y + 1)) {
@@ -235,104 +250,106 @@ elements.HeadMushroom = {
                 return;
             }
         }
-        const below = pixelMap[pixel.x] && pixelMap[pixel.x][pixel.y + 1];
-        if (below && below.immune) {
+        const host = pixelMap[pixel.x] && pixelMap[pixel.x][pixel.y + 1];
+        if (!host) {
+            deletePixel(pixel.x, pixel.y);
+            return;
+        }
+        if (host.immune) {
             changePixel(pixel, "ash");
             return;
         }
-        if (Math.random() < 0.03 && isEmpty(pixel.x, pixel.y - 1)) {
-            createPixel("MushroomSpore", pixel.x, pixel.y - 1);
-        }
-    }
+        // Hive-mind steering toward nearest Mech or uninfected life
+        if (Math.random() < 0.15) {
+            const dir = Math.random() < 0.5 ? -1 : 1;
+if (tryMove(host, host.x + dir, host.y)) {
+tryMove(pixel, host.x, host.y - 1);
+}
+}
+if (Math.random() < 0.035 && isEmpty(pixel.x, pixel.y - 1)) {
+createPixel("MushroomSpore", pixel.x, pixel.y - 1);
+}
+}
 };
-
-// ------------------------------------------------------------------------
-// 3. MECH SHELL, FUNGAL MECH & MAGIC UPGRADE
-// ------------------------------------------------------------------------
+// ============================================================================
+// 3. MECH SHELL, PILOTED MECH, FUNGAL MECH, MAGIC MECH & MAGIC UPGRADE
+// ============================================================================
 elements.MechShell = {
-    color: ["#566573", "#808b96", "#2c3e50"],
-    behavior: behaviors.POWDER,
-    category: "machines",
-    state: "solid",
-    density: 7800,
-    conduct: 1,
-    desc: "Heavy armored Mech Shell. Can be piloted by humans, hijacked by spores, or upgraded with MagicUpgrade.",
-    tick: function(pixel) {
-        pixel.idleTicks = (pixel.idleTicks || 0) + 1;
-        const neighbors = getNeighbors(pixel.x, pixel.y);
-        for (let n of neighbors) {
-            if (n.element === "body" || n.element === "head") {
-                pixel.idleTicks = 0;
-                if (n.mushroomHost || n.infected) {
-                    changePixel(pixel, "FungalMech");
-Usa el código con precaución.
-return;
-} else {
-changePixel(pixel, "PilotedMech");
+color: ["#566573", "#808b96", "#2c3e50", "#abb2b9"],
+behavior: behaviors.POWDER,
+category: "MySuperMod",
+state: "solid",
+density: 7800,
+conduct: 1,
+desc: "Armored Mech Shell. Humans can pilot it, MushroomSpores can hijack it, MagicUpgrade empowers it, or it rusts over time.",
+tick: function(pixel) {
+pixel.idleTicks = (pixel.idleTicks || 0) + 1;
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
+if (n.element === "body" || n.element === "head") {
+pixel.idleTicks = 0;
+changePixel(pixel, (n.mushroomHost || n.infected) ? "FungalMech" : "PilotedMech");
 return;
 }
 }
-}
-if (pixel.idleTicks > 900) {
-changePixel(pixel, "RustyMech");
-}
+if (pixel.idleTicks > 900) changePixel(pixel, "RustyMech");
 }
 };
 elements.PilotedMech = {
-color: ["#2980b9", "#3498db", "#1f618d"],
+color: ["#2980b9", "#3498db", "#1f618d", "#5dade2"],
 behavior: behaviors.POWDER,
-category: "machines",
+category: "MySuperMod",
 state: "solid",
 density: 8000,
-desc: "Piloted Boss Mech that patrols and blasts nearby threats.",
+desc: "Active Boss Mech piloted by a human. Patrols and fires plasma/fire blasts.",
 tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
-if (Math.random() < 0.2) tryMove(pixel, pixel.x + dir, pixel.y);
-if (Math.random() < 0.05 && isEmpty(pixel.x + dir, pixel.y - 1)) {
+if (Math.random() < 0.22) tryMove(pixel, pixel.x + dir, pixel.y);
+if (Math.random() < 0.06 && isEmpty(pixel.x + dir, pixel.y - 1)) {
 createPixel("fire", pixel.x + dir, pixel.y - 1);
 }
 }
 };
 elements.FungalMech = {
-color: ["#6c3483", "#8e44ad", "#4a235a"],
+color: ["#6c3483", "#8e44ad", "#4a235a", "#a569bd"],
 behavior: behaviors.POWDER,
-category: "machines",
+category: "MySuperMod",
 state: "solid",
 density: 7900,
-desc: "Mech Shell hijacked by parasitic mushrooms.",
+desc: "Mech Shell hijacked by parasitic fungi. Releases clouds of MushroomSpores.",
 tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
 if (Math.random() < 0.25) tryMove(pixel, pixel.x + dir, pixel.y);
-if (Math.random() < 0.06 && isEmpty(pixel.x, pixel.y - 1)) {
+if (Math.random() < 0.07 && isEmpty(pixel.x, pixel.y - 1)) {
 createPixel("MushroomSpore", pixel.x, pixel.y - 1);
 }
 }
 };
 elements.MagicMech = {
-color: ["#f1c40f", "#9b59b6", "#e8daef"],
+color: ["#f1c40f", "#9b59b6", "#e8daef", "#f39c12"],
 behavior: behaviors.POWDER,
-category: "machines",
+category: "MySuperMod",
 state: "solid",
 density: 8200,
-desc: "Arcane Boss Mech upgraded by MagicUpgrade!",
+desc: "Arcane Boss Mech upgraded by MagicUpgrade! Unleashes lightning bolts.",
 tick: function(pixel) {
 const dir = Math.random() < 0.5 ? -1 : 1;
 if (Math.random() < 0.3) tryMove(pixel, pixel.x + dir, pixel.y);
-if (Math.random() < 0.08 && isEmpty(pixel.x + dir, pixel.y - 1)) {
+if (Math.random() < 0.09 && isEmpty(pixel.x + dir, pixel.y - 1)) {
 createPixel("lightning", pixel.x + dir, pixel.y - 1);
 }
 }
 };
 elements.MagicUpgrade = {
-color: ["#ff00ff", "#cc33ff", "#ffff66"],
+color: ["#ff00ff", "#cc33ff", "#ffff66", "#e056fd"],
 behavior: behaviors.ENERGY,
-category: "energy",
+category: "MySuperMod",
 state: "gas",
 density: 0.1,
-desc: "Arcane magic energy. Upgrades Mechs, mutates Mushroom hosts, and turns Virus into MagicfiedVirus.",
+desc: "Arcane upgrade beam. Empowers Mechs, mutates HeadMushrooms, and turns regular virus into MagicfiedVirus.",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "MechShell" || n.element === "PilotedMech") {
 changePixel(n, "MagicMech");
 } else if (n.element === "virus") {
@@ -345,26 +362,31 @@ if (isEmpty(n.x, n.y - 1)) createPixel("MushroomSpore", n.x, n.y - 1);
 if (Math.random() < 0.25) deletePixel(pixel.x, pixel.y);
 }
 };
-// ------------------------------------------------------------------------
+// ============================================================================
 // 4. COSMIC SUPERCHARGE RAY & COSMIC ASCENDANT HUMANS
-// ------------------------------------------------------------------------
+// ============================================================================
 elements.CosmicRay = {
 color: ["#1a0033", "#6600cc", "#ff66ff", "#ffffff"],
 behavior: behaviors.ENERGY,
-category: "energy",
+category: "MySuperMod",
 state: "gas",
 density: 0.1,
-desc: "Supercharges anything into a Cosmic element with mystery powers. Turns humans into near-unstoppable elemental demigods.",
+desc: "Supercharges anything into a Cosmic element with mystery abilities. Turns humans into near-unstoppable CosmicHumans!",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
-if (n.element === "CosmicRay" || n.element === "GoldenCosmicVirus") continue;
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
+if (n.element === "CosmicRay" || n.element === "GoldenCosmicVirus" || n.element === "GoldenGas") continue;
 if (n.element === "head" || n.element === "body") {
 changePixel(n, "CosmicHuman");
 } else if (!n.cosmicCharged && n.element !== "CosmicHuman") {
 n.cosmicCharged = true;
-n.cosmicPower = Math.floor(Math.random() * 4);
+n.cosmicAbility = Math.floor(Math.random() * 4);
 n.color = "#1b0036";
+}
+if (n.cosmicCharged && Math.random() < 0.08) {
+const sparks = ["plasma", "laser", "light", "purple_fire"];
+const s = sparks[Math.floor(Math.random() * sparks.length)];
+if (elements[s] && isEmpty(n.x, n.y - 1)) createPixel(s, n.x, n.y - 1);
 }
 }
 if (Math.random() < 0.3) deletePixel(pixel.x, pixel.y);
@@ -373,46 +395,46 @@ if (Math.random() < 0.3) deletePixel(pixel.x, pixel.y);
 elements.CosmicHuman = {
 color: ["#0d001a", "#4b0082", "#ff00ff", "#00ffff"],
 behavior: behaviors.POWDER,
-category: "life",
+category: "MySuperMod",
 state: "solid",
 density: 1200,
 tempHigh: 99999,
 tempLow: -273,
-desc: "Near-unstoppable Cosmic Ascendant Human that controls every element. Only GoldenCosmicVirus can slowly dissolve them.",
+desc: "Near-unstoppable Cosmic Ascendant Human that controls every element. Only GoldenCosmicVirus can slowly dissolve them!",
 tick: function(pixel) {
-const stars = ["#0d001a", "#240046", "#e0aaff", "#ffffff"];
-pixel.color = stars[Math.floor(Math.random() * stars.length)];
+const palette = ["#0d001a", "#240046", "#e0aaff", "#ffffff", "#00ffff"];
+pixel.color = palette[Math.floor(Math.random() * palette.length)];
 pixel.burning = false;
 pixel.infected = false;
-if (Math.random() < 0.4) {
+if (Math.random() < 0.45) {
 const dx = Math.floor(Math.random() * 3) - 1;
 const dy = Math.floor(Math.random() * 3) - 1;
 tryMove(pixel, pixel.x + dx, pixel.y + dy);
 }
-if (Math.random() < 0.12) {
-const powers = ["fire", "lightning", "water", "earth", "ice", "plasma", "laser"];
-const chosen = powers[Math.floor(Math.random() * powers.length)];
+if (Math.random() < 0.14) {
+const allElements = ["fire", "lightning", "water", "earth", "ice", "plasma", "laser", "lava", "wind"];
+const chosen = allElements[Math.floor(Math.random() * allElements.length)];
 const dx = Math.floor(Math.random() * 3) - 1;
 const dy = Math.floor(Math.random() * 3) - 1;
-if (isEmpty(pixel.x + dx, pixel.y + dy)) {
+if (elements[chosen] && isEmpty(pixel.x + dx, pixel.y + dy)) {
 createPixel(chosen, pixel.x + dx, pixel.y + dy);
 }
 }
 }
 };
-// ------------------------------------------------------------------------
+// ============================================================================
 // 5. MIDAS TOUCH, MAGICFIED VIRUS & GOLDEN COSMIC-CON VIRUS
-// ------------------------------------------------------------------------
+// ============================================================================
 elements.MidasTouch = {
-color: ["#ffd700", "#ffea00", "#daa520"],
+color: ["#ffd700", "#ffea00", "#daa520", "#fff066"],
 behavior: behaviors.ENERGY,
-category: "energy",
+category: "MySuperMod",
 state: "gas",
 density: 0.1,
-desc: "Turns normal materials into solid gold. When mixed with MagicfiedVirus, creates GoldenCosmicVirus!",
+desc: "Turns normal materials into solid gold. Mix directly with MagicfiedVirus to create GoldenCosmicVirus!",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "MagicfiedVirus") {
 changePixel(n, "GoldenCosmicVirus");
 deletePixel(pixel.x, pixel.y);
@@ -425,15 +447,15 @@ if (Math.random() < 0.25) deletePixel(pixel.x, pixel.y);
 }
 };
 elements.MagicfiedVirus = {
-color: ["#ff33cc", "#cc00ff", "#ff99ff"],
+color: ["#ff33cc", "#cc00ff", "#ff99ff", "#e056fd"],
 behavior: behaviors.POWDER,
-category: "life",
+category: "MySuperMod",
 state: "solid",
 density: 900,
-desc: "A virus mutated by MagicUpgrade. Mix with MidasTouch to forge GoldenCosmicVirus.",
+desc: "Virus infused with MagicUpgrade. Combine with MidasTouch to forge GoldenCosmicVirus.",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.immune) {
 changePixel(pixel, "ash");
 return;
@@ -442,7 +464,7 @@ if (n.element === "MidasTouch") {
 changePixel(pixel, "GoldenCosmicVirus");
 return;
 }
-if (n.element === "virus" && Math.random() < 0.1) {
+if (n.element === "virus" && Math.random() < 0.12) {
 changePixel(n, "MagicfiedVirus");
 }
 }
@@ -451,18 +473,18 @@ changePixel(n, "MagicfiedVirus");
 elements.GoldenCosmicVirus = {
 color: ["#ffd700", "#fff066", "#d4af37", "#ffaa00"],
 behavior: behaviors.LIQUID,
-category: "special",
+category: "MySuperMod",
 state: "liquid",
 density: 1150,
-desc: "Created by mixing MidasTouch + MagicfiedVirus. Slowly turns everything it touches into rising GoldenGas—the ONLY thing that can stop a CosmicHuman.",
+desc: "MidasTouch + MagicfiedVirus fusion. Slowly converts everything it touches into rising GoldenGas—taking even longer on CosmicHumans.",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "GoldenCosmicVirus" || n.element === "GoldenGas") continue;
 n.dissolveProgress = (n.dissolveProgress || 0) + 1;
 n.color = "#ffd700";
-const threshold = (n.element === "CosmicHuman") ? 180 : 45;
-if (n.dissolveProgress >= threshold) {
+const limit = (n.element === "CosmicHuman") ? 220 : 50;
+if (n.dissolveProgress >= limit) {
 changePixel(n, "GoldenGas");
 }
 }
@@ -471,52 +493,49 @@ changePixel(n, "GoldenGas");
 elements.GoldenGas = {
 color: ["#ffe066", "#fff5cc", "#ffd700"],
 behavior: behaviors.GAS,
-category: "gases",
+category: "MySuperMod",
 state: "gas",
-density: 0.4,
-desc: "Rising golden vapor left behind by GoldenCosmicVirus.",
+density: 0.35,
+desc: "Shimmering golden vapor rising from objects dissolved by GoldenCosmicVirus.",
 tick: function(pixel) {
-if (Math.random() < 0.025) {
-deletePixel(pixel.x, pixel.y);
-}
+if (Math.random() < 0.02) deletePixel(pixel.x, pixel.y);
 }
 };
-// ------------------------------------------------------------------------
-// 6. WORMHOLE (Invisible Link + Violent Overlap Singularity Shredder)
-// ------------------------------------------------------------------------
+// ============================================================================
+// 6. WORMHOLE (Invisible Two-Point Link + Violent Overlap Singularity Shredder)
+// ============================================================================
 elements.Wormhole = {
-color: ["#6a0dad", "#9b30ff", "#3b0066"],
+color: ["#6a0dad", "#9b30ff", "#3b0066", "#bf55ec"],
 behavior: behaviors.WALL,
-category: "special",
+category: "MySuperMod",
 state: "solid",
 density: 9999,
 desc: "Place two Wormholes to link them invisibly. Place them directly on top of each other to create a violent singularity that shreds anything inside!",
 onPlace: function(pixel) {
-if (window.wormholeNext === "A" || !window.wormholeA || isEmpty(window.wormholeA.x, window.wormholeA.y)) {
-window.wormholeA = pixel;
+if (window.msmWormholeTurn === "A" || !window.msmWormholeA || isEmpty(window.msmWormholeA.x, window.msmWormholeA.y)) {
+window.msmWormholeA = pixel;
 pixel.side = "A";
-window.wormholeNext = "B";
+window.msmWormholeTurn = "B";
 } else {
-window.wormholeB = pixel;
+window.msmWormholeB = pixel;
 pixel.side = "B";
-window.wormholeNext = "A";
+window.msmWormholeTurn = "A";
 }
 },
 tick: function(pixel) {
-const A = window.wormholeA;
-const B = window.wormholeB;
+const A = window.msmWormholeA;
+const B = window.msmWormholeB;
 if (!A || !B || isEmpty(A.x, A.y) || isEmpty(B.x, B.y)) return;
-const dist = Math.hypot(A.x - B.x, A.y - B.y);
-const isOverlapping = dist <= 3;
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const isOverlapping = Math.hypot(A.x - B.x, A.y - B.y) <= 3;
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "Wormhole") continue;
 if (isOverlapping) {
 n.singularityStress = (n.singularityStress || 0) + 1;
 const jx = pixel.x + (Math.floor(Math.random() * 5) - 2);
 const jy = pixel.y + (Math.floor(Math.random() * 5) - 2);
 tryMove(n, jx, jy);
-if (n.singularityStress > 50) {
+if (n.singularityStress > 55) {
 changePixel(n, Math.random() < 0.5 ? "dust" : "explosion");
 }
 } else {
@@ -532,20 +551,20 @@ n.tpCooldown = pixelTicks;
 }
 }
 };
-// ------------------------------------------------------------------------
-// 7. TIME MACHINE (Disappears into Light, Reappears Later)
-// ------------------------------------------------------------------------
+// ============================================================================
+// 7. TIME MACHINE (Vanishes Into Light, Reappears Later)
+// ============================================================================
 elements.TimeMachine = {
-color: ["#00ffff", "#008080", "#e0ffff"],
+color: ["#00ffff", "#008080", "#e0ffff", "#1abc9c"],
 behavior: behaviors.WALL,
-category: "machines",
+category: "MySuperMod",
 state: "solid",
 density: 9000,
-desc: "Absorbs anything touching it in a burst of light and brings it back out after a long time delay.",
+desc: "Absorbs anything touching it in a flash of light and brings it back out after a long time delay.",
 tick: function(pixel) {
-if (!pixel.storedQueue) pixel.storedQueue = [];
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+if (!pixel.storedQueue) pixel.storedQueue = new Array();
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "TimeMachine" || n.element === "flash") continue;
 pixel.storedQueue.push({
 element: n.element,
@@ -560,9 +579,7 @@ if (pixelTicks >= item.returnTick) {
 const outY = pixel.y - 1;
 if (isEmpty(pixel.x, outY)) {
 createPixel(item.element, pixel.x, outY);
-if (pixelMap[pixel.x][outY]) {
-pixelMap[pixel.x][outY].color = item.color;
-}
+if (pixelMap[pixel.x][outY]) pixelMap[pixel.x][outY].color = item.color;
 if (isEmpty(pixel.x - 1, outY)) createPixel("flash", pixel.x - 1, outY);
 if (isEmpty(pixel.x + 1, outY)) createPixel("flash", pixel.x + 1, outY);
 pixel.storedQueue.splice(i, 1);
@@ -571,28 +588,28 @@ pixel.storedQueue.splice(i, 1);
 }
 }
 };
-// ------------------------------------------------------------------------
-// 8. LIQUID-POWERED VOLCANO (Multiplies Any Liquid Poured Inside)
-// ------------------------------------------------------------------------
+// ============================================================================
+// 8. LIQUID-POWERED VOLCANO (Absorbs, Multiplies & Erupts Any Liquid)
+// ============================================================================
 elements.LiquidVolcano = {
-color: ["#4a2c2a", "#6e2c00", "#3e2723"],
+color: ["#4a2c2a", "#6e2c00", "#3e2723", "#7e5109"],
 behavior: behaviors.WALL,
-category: "land",
+category: "MySuperMod",
 state: "solid",
 density: 5000,
-desc: "Pour any liquid into this volcano—it stores, multiplies, and erupts huge amounts of that exact liquid!",
+desc: "Pour any liquid into this volcano—it absorbs, multiplies, and erupts massive fountains of that exact liquid!",
 tick: function(pixel) {
 if (!pixel.storedLiquid) pixel.storedLiquid = null;
 if (!pixel.charge) pixel.charge = 0;
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (elements[n.element] && elements[n.element].state === "liquid") {
 pixel.storedLiquid = n.element;
-pixel.charge += 6;
+pixel.charge += 7;
 deletePixel(n.x, n.y);
 }
 }
-if (pixel.storedLiquid && pixel.charge > 0 && Math.random() < 0.25) {
+if (pixel.storedLiquid && pixel.charge > 0 && Math.random() < 0.28) {
 const ex = pixel.x + (Math.floor(Math.random() * 3) - 1);
 const ey = pixel.y - 1;
 if (isEmpty(ex, ey)) {
@@ -603,117 +620,110 @@ if (pixel.charge <= 0) pixel.storedLiquid = null;
 }
 }
 };
-// ------------------------------------------------------------------------
-// 9. ARROW-KEY CAR (Moves Left/Right & Flips Direction)
-// ------------------------------------------------------------------------
+// ============================================================================
+// 9. ARROW-KEY CAR (Moves Left/Right & Flips Direction on Arrow Press)
+// ============================================================================
 elements.Car = {
 color: ["#e74c3c", "#c0392b", "#f1c40f"],
 behavior: behaviors.POWDER,
-category: "machines",
+category: "MySuperMod",
 state: "solid",
 density: 3500,
-desc: "Use the Left and Right Arrow keys to drive the car and flip its facing direction.",
+desc: "Press Left Arrow or Right Arrow to drive the Car left and right and flip its direction.",
 tick: function(pixel) {
 pixel.idleTicks = (pixel.idleTicks || 0) + 1;
-const dir = window.carDir || 1;
-pixel.color = dir === 1 ? "#e74c3c" : "#ff6b6b";
-if (Math.random() < 0.35) {
-if (tryMove(pixel, pixel.x + dir, pixel.y)) {
-pixel.idleTicks = 0;
-} else if (tryMove(pixel, pixel.x + dir, pixel.y - 1)) {
+const dir = window.msmCarDir || 1;
+pixel.color = dir === 1 ? "#e74c3c" : "#ff7675";
+if (Math.random() < 0.38) {
+if (tryMove(pixel, pixel.x + dir, pixel.y) || tryMove(pixel, pixel.x + dir, pixel.y - 1)) {
 pixel.idleTicks = 0;
 }
 }
-if (pixel.idleTicks > 900) {
-changePixel(pixel, "RustyMech");
-}
+if (pixel.idleTicks > 900) changePixel(pixel, "RustyMech");
 }
 };
-// ------------------------------------------------------------------------
-// 10. RUST & PLANT OVERGROWTH FOR UNTOUCHED METAL / DEAD MATTER
-// ------------------------------------------------------------------------
+// ============================================================================
+// 10. RUST, DUST & PLANT OVERGROWTH FOR UNTOUCHED OBJECTS
+// ============================================================================
 elements.RustyMech = {
-color: ["#a04000", "#784212", "#2e7d32"],
+color: ["#a04000", "#784212", "#2e7d32", "#5d4037"],
 behavior: behaviors.POWDER,
-category: "land",
+category: "MySuperMod",
 state: "solid",
 density: 4500,
-desc: "Rusted metal overgrown with wild moss and plants after sitting untouched.",
+desc: "Rusted metal and debris overgrown with plants after being left untouched.",
 tick: function(pixel) {
-if (Math.random() < 0.01 && isEmpty(pixel.x, pixel.y - 1)) {
+if (Math.random() < 0.012 && isEmpty(pixel.x, pixel.y - 1)) {
 createPixel("plant", pixel.x, pixel.y - 1);
 }
 }
 };
-const decayTargets = ["iron", "steel", "copper", "metal_scrap", "meat", "rotten_meat", "bone"];
-decayTargets.forEach(elName => {
+const msmDecayItems = ["iron", "steel", "copper", "metal_scrap", "meat", "rotten_meat", "bone"];
+for (let i = 0; i < msmDecayItems.length; i++) {
+const elName = msmDecayItems[i];
 if (elements[elName]) {
-const origTick = elements[elName].tick;
+const oldTick = elements[elName].tick;
 elements[elName].tick = function(pixel) {
-if (origTick) origTick(pixel);
+if (oldTick) oldTick(pixel);
 pixel.idleTicks = (pixel.idleTicks || 0) + 1;
-if (pixel.idleTicks > 1200 && Math.random() < 0.005) {
-if (elName === "meat" || elName === "rotten_meat" || elName === "bone") {
-changePixel(pixel, "dirt");
-} else {
-changePixel(pixel, "rust");
-}
-if (isEmpty(pixel.x, pixel.y - 1)) {
-createPixel("grass", pixel.x, pixel.y - 1);
-}
+if (pixel.idleTicks > 1200 && Math.random() < 0.006) {
+const isOrganic = (elName === "meat" || elName === "rotten_meat" || elName === "bone");
+changePixel(pixel, isOrganic ? "dirt" : "rust");
+if (isEmpty(pixel.x, pixel.y - 1)) createPixel("grass", pixel.x, pixel.y - 1);
 }
 };
 }
-});
-// ------------------------------------------------------------------------
+}
+// ============================================================================
 // 11. CRACKING RAY (Spawns Creatures OR Blows Up Cloner/Void in White Light!)
-// ------------------------------------------------------------------------
+// ============================================================================
 elements.CrackingRay = {
-color: ["#ff9900", "#ffcc00", "#ffffff"],
+color: ["#ff9900", "#ffcc00", "#ffffff", "#f39c12"],
 behavior: behaviors.ENERGY,
-category: "energy",
+category: "MySuperMod",
 state: "gas",
 density: 0.1,
-desc: "Cracks objects open to release creatures. If used on Cloner or Void, triggers a blinding white-light explosion that evaporates all water and ignites everything else!",
+desc: "Cracks objects open to release creatures. If shined on Cloner or Void, explodes in white light, evaporates all water, and sets everything else on fire!",
 tick: function(pixel) {
-const neighbors = getNeighbors(pixel.x, pixel.y);
 const creatures = ["ant", "worm", "spider", "bee", "rat", "frog"];
-for (let n of neighbors) {
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "CrackingRay") continue;
 if (n.element === "cloner" || n.element === "void" || n.element === "ecloner") {
 n.crackLevel = (n.crackLevel || 0) + 1;
 n.color = "#ffffff";
-if (n.crackLevel >= 6) {
-triggerWhiteLightApocalypse(n.x, n.y);
+if (n.crackLevel >= 5) {
+msmWhiteLightApocalypse(n.x, n.y);
 deletePixel(pixel.x, pixel.y);
 return;
 }
 } else if (elements[n.element] && elements[n.element].state === "solid") {
 if (Math.random() < 0.08) {
 const critter = creatures[Math.floor(Math.random() * creatures.length)];
-changePixel(n, critter);
+if (elements[critter]) changePixel(n, critter);
 }
 }
 }
 if (Math.random() < 0.3) deletePixel(pixel.x, pixel.y);
 }
 };
-// ------------------------------------------------------------------------
-// 12. GODRAY + TORNADO / HYPER-HURRICANE BOOST
-// ------------------------------------------------------------------------
-const godRayKeys = ["GodRay", "god_ray"];
-godRayKeys.forEach(key => {
+// ============================================================================
+// 12. GODRAY + TORNADO & HYPER-HURRICANE SUPERCHARGE
+// ============================================================================
+const msmGodKeys = ["GodRay", "god_ray"];
+for (let i = 0; i < msmGodKeys.length; i++) {
+const key = msmGodKeys[i];
 if (elements[key]) {
-const origGodTick = elements[key].tick;
+const oldGodTick = elements[key].tick;
 elements[key].tick = function(pixel) {
-if (origGodTick) origGodTick(pixel);
-const neighbors = getNeighbors(pixel.x, pixel.y);
-for (let n of neighbors) {
+if (oldGodTick) oldGodTick(pixel);
+const list = msmNeighbors(pixel.x, pixel.y);
+for (let n of list) {
 if (n.element === "tornado" || n.element === "HyperHurricane") {
 n.color = "#fff799";
 n.supercharged = true;
-n.life = (n.life || 200) + 300;
-if (isEmpty(n.x + 1, n.y) && Math.random() < 0.2) {
+n.life = (n.life || 200) + 350;
+if (isEmpty(n.x + 1, n.y) && Math.random() < 0.25) {
 createPixel(n.element, n.x + 1, n.y);
 if (pixelMap[n.x + 1][n.y]) {
 pixelMap[n.x + 1][n.y].color = "#fff799";
@@ -724,43 +734,41 @@ pixelMap[n.x + 1][n.y].supercharged = true;
 }
 };
 }
-});
-// ------------------------------------------------------------------------
-// 13. GIFT ELEMENT: HYPER-HURRICANE (Massive Weather System)
-// ------------------------------------------------------------------------
+}
+// ============================================================================
+// 13. GIFT ELEMENT: HYPER-HURRICANE (Massive Supercell Weather System)
+// ============================================================================
 elements.HyperHurricane = {
 color: ["#5dade2", "#85c1e9", "#d6eaf8", "#2e4053"],
 behavior: behaviors.GAS,
-category: "special",
+category: "MySuperMod",
 state: "gas",
-density: 0.5,
-desc: "A massive, roaring supercell hurricane with swirling wind walls, torrential rain, lightning, and debris lift!",
+density: 0.45,
+desc: "A colossal supercell hurricane with swirling wind walls, torrential rain, lightning strikes, and debris vortex lift!",
 tick: function(pixel) {
-pixel.life = (pixel.life || 650) - 1;
+pixel.life = (pixel.life || 750) - 1;
 if (pixel.life <= 0) {
 deletePixel(pixel.x, pixel.y);
 return;
 }
 const drift = Math.sin(pixelTicks * 0.05) > 0 ? 1 : -1;
-if (Math.random() < 0.25) {
+if (Math.random() < 0.28) {
 tryMove(pixel, pixel.x + drift, pixel.y);
 }
-if (Math.random() < 0.08 && isEmpty(pixel.x, pixel.y + 2)) {
+if (Math.random() < 0.1 && isEmpty(pixel.x, pixel.y + 2)) {
 createPixel(pixel.goldenStorm ? "GoldenCosmicVirus" : "rain", pixel.x, pixel.y + 2);
 }
-if (Math.random() < 0.02 && isEmpty(pixel.x, pixel.y + 3)) {
+if (Math.random() < 0.025 && isEmpty(pixel.x, pixel.y + 3)) {
 createPixel("lightning", pixel.x, pixel.y + 3);
 }
-const radius = pixel.supercharged ? 8 : 5;
-const rx = pixel.x + (Math.floor(Math.random() * (radius * 2 + 1)) - radius);
-const ry = pixel.y + (Math.floor(Math.random() * (radius * 2 + 1)) - radius);
-if (!isEmpty(rx, ry, true) && pixelMap[rx] && pixelMap[rx][ry]) {
-const target = pixelMap[rx][ry];
+const radius = pixel.supercharged ? 9 : 6;
+const nearby = msmRadiusPixels(pixel.x, pixel.y, radius);
+for (let target of nearby) {
 if (target.element === "GoldenCosmicVirus") {
 pixel.goldenStorm = true;
 pixel.color = "#ffd700";
 }
-if (elements[target.element] && (elements[target.element].state === "liquid" || elements[target.element].behavior === behaviors.POWDER)) {
+if (Math.random() < 0.15 && elements[target.element] && (elements[target.element].state === "liquid" || elements[target.element].behavior === behaviors.POWDER)) {
 tryMove(target, target.x - drift, target.y - 2);
 }
 }
